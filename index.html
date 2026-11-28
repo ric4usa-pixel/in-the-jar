@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Job Meter / Medidor de Obra</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-light: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 80px;
+    }
+
+    header {
+      background: var(--card);
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    header h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .lang-switcher {
+      display: flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .lang-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border-radius: 0;
+    }
+
+    .lang-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .container {
+      max-width: 650px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      padding: 10px 16px;
+      transition: 0.15s;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .btn-secondary {
+      background: var(--card-light);
+      color: var(--text);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--danger);
+      padding: 6px 10px;
+      font-size: 0.85rem;
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 0.85rem;
+    }
+
+    /* Cards de Obras */
+    .project-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .project-info {
+      flex: 1;
+      cursor: pointer;
+    }
+
+    .project-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .project-meta {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .mini-bar {
+      height: 6px;
+      background: var(--card-light);
+      border-radius: 99px;
+      margin-top: 10px;
+      overflow: hidden;
+    }
+
+    .mini-bar-fill {
+      height: 100%;
+      background: var(--success);
+      transition: width 0.3s ease;
+    }
+
+    /* Garrafa Visual */
+    .bottle-dashboard {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .bottle-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .bottle-cap {
+      width: 34px;
+      height: 12px;
+      background: #64748b;
+      border-radius: 4px 4px 0 0;
+    }
+
+    .bottle-neck {
+      width: 44px;
+      height: 14px;
+      border-left: 3px solid #94a3b8;
+      border-right: 3px solid #94a3b8;
+    }
+
+    .bottle-body {
+      width: 90px;
+      height: 165px;
+      border: 3px solid #94a3b8;
+      border-radius: 16px 16px 22px 22px;
+      position: relative;
+      overflow: hidden;
+      background: rgba(15, 23, 42, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .bottle-liquid {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      transition: height 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+      z-index: 1;
+    }
+
+    .bottle-label {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+    }
+
+    .bottle-label span {
+      display: block;
+      font-size: 1.25rem;
+      font-weight: 800;
+    }
+
+    .bottle-label small {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #e2e8f0;
+    }
+
+    .stats-grid {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: rgba(15, 23, 42, 0.5);
+      padding: 10px 12px;
+      border-radius: 10px;
+      border-left: 4px solid var(--primary);
+    }
+
+    .stat-box.done { border-left-color: var(--success); }
+    .stat-box.rem { border-left-color: var(--warning); }
+
+    .stat-title {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .stat-val {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .stat-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* Lista de Itens */
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+
+    .item-card.completed {
+      border-color: rgba(16, 185, 129, 0.4);
+      background: rgba(30, 41, 59, 0.7);
+    }
+
+    .item-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .checkbox-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 2px solid var(--muted);
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 1rem;
+      padding: 0;
+      flex-shrink: 0;
+    }
+
+    .checkbox-btn.checked {
+      background: var(--success);
+      border-color: var(--success);
+    }
+
+    .checkbox-btn.partial {
+      background: var(--warning);
+      border-color: var(--warning);
+    }
+
+    .item-details {
+      flex: 1;
+    }
+
+    .item-name {
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    .item-card.completed .item-name {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .item-price {
+      font-size: 0.85rem;
+      color: var(--success);
+      font-weight: 600;
+    }
+
+    /* Subitens */
+    .subitems-box {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      padding-left: 38px;
+    }
+
+    .subitem-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 0;
+      font-size: 0.9rem;
+    }
+
+    .sub-check {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .sub-check input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--success);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.active { display: flex; }
+
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 450px;
+      padding: 20px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal h2 {
+      margin-bottom: 14px;
+      font-size: 1.2rem;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1rem;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .backup-bar {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-left">
+      <button id="backBtn" class="btn-secondary btn-sm" style="display:none;" onclick="showHome()">← Obras</button>
+      <h1 id="headerTitle">Minhas Obras</h1>
+    </div>
+    <div class="header-right">
+      <div class="lang-switcher">
+        <button class="lang-btn" id="lang-pt" onclick="setLanguage('pt')">PT</button>
+        <button class="lang-btn" id="lang-en" onclick="setLanguage('en')">EN</button>
+        <button class="lang-btn" id="lang-es" onclick="setLanguage('es')">ES</button>
+      </div>
+      <button id="headerActionBtn" class="btn-primary btn-sm" onclick="openNewProjectModal()">+ Nova</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- TELA INICIAL: LISTA DE OBRAS -->
+    <div id="homeView">
+      <div id="projectsList"></div>
+
+      <div class="backup-bar">
+        <button class="btn-secondary btn-sm" id="exportBtn" onclick="exportBackup()">Exportar Backup</button>
+        <button class="btn-secondary btn-sm" id="importBtn" onclick="document.getElementById('importFile').click()">Importar Backup</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
+      </div>
+    </div>
+
+    <!-- TELA DA OBRA: GARRAFA + ITENS -->
+    <div id="projectView" style="display:none;">
+      <div class="bottle-dashboard">
+        <div class="bottle-wrapper">
+          <div class="bottle-cap"></div>
+          <div class="bottle-neck"></div>
+          <div class="bottle-body">
+            <div class="bottle-liquid" id="bottleLiquid" style="height: 100%;"></div>
+            <div class="bottle-label">
+              <span id="bottlePercent">100%</span>
+              <small id="bottleSubLabel">Falta</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box done">
+            <div class="stat-title"><span id="doneLabel">Concluído</span> (<span id="donePercentText">0%</span>)</div>
+            <div class="stat-val" id="doneMoneyText">$0.00</div>
+            <div class="stat-sub" id="doneItemsText">0 de 0 itens</div>
+          </div>
+          <div class="stat-box rem">
+            <div class="stat-title"><span id="remLabel">Falta na Garrafa</span> (<span id="remPercentText">100%</span>)</div>
+            <div class="stat-val" id="remMoneyText">$0.00</div>
+            <div class="stat-sub" id="remItemsText">0 itens restantes</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="font-size:1rem;" id="itemsSectionTitle">Itens da Instalação</h3>
+        <button class="btn-primary btn-sm" id="addItemTopBtn" onclick="openNewItemModal()">+ Adicionar Item</button>
+      </div>
+
+      <div id="itemsList"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: NOVA OBRA -->
+  <div class="modal-backdrop" id="newProjectModal">
+    <div class="modal">
+      <h2 id="modalNewProjTitle">Nova Loja / Obra</h2>
+      <div class="form-group">
+        <label id="lblProjName">Nome da Loja ou Obra</label>
+        <input type="text" id="projName" placeholder="Ex: Loja 402" />
+      </div>
+      <div class="form-group">
+        <label id="lblProjMode">Modo de Cobrança</label>
+        <select id="projMode" onchange="toggleProjectModeFields()">
+          <option value="fixed" id="optFixed">Valor Fechado (divide igual entre os itens)</option>
+          <option value="custom" id="optCustom">Valor Individual (cada item tem seu preço)</option>
+        </select>
+      </div>
+      <div id="fixedModeFields">
+        <div class="form-group">
+          <label id="lblProjTotal">Valor Total da Obra ($)</label>
+          <input type="number" id="projTotalValue" placeholder="1700" step="0.01" />
+        </div>
+        <div class="form-group">
+          <label id="lblProjAuto">Gerar quantos itens automaticamente? (Opcional)</label>
+          <input type="number" id="projAutoItems" placeholder="18" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="btnCancelProj" onclick="closeModals()">Cancelar</button>
+        <button class="btn-primary" id="btnCreateProj" onclick="createProject()">Criar Obra</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NOVO ITEM -->
+  <div class="modal-backdrop" id="newItemModal">
+    <div class="modal">
+      <h2 id="modalNewItemTitle">Adicionar Item</h2>
+      <div class="form-group">
+        <label id="lblItemName">Nome / Descrição do Item</label>
+        <input type="text" id="itemName" />
+      </div>
+      <div class="form-group" id="customPriceGroup">
+        <label id="lblItemPrice">Valor deste Item ($)</label>
+        <input type="number" id="itemPrice" placeholder="150.00" step="0.01" />
+      </div>
+      <div class="form-group">
+        <label id="lblItemSub">Dividir em subitens / etapas? (Ex: 4 instalações)</label>
+        <input type="number" id="itemSubCount" placeholder="0" min="0" max="50" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="btnCancelItem" onclick="closeModals()">Cancelar</button>
+        <button class="btn-primary" id="btnSaveItem" onclick="addItem()">Salvar Item</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADICIONAR SUBITENS A UM ITEM EXISTENTE -->
+  <div class="modal-backdrop" id="subitemModal">
+    <div class="modal">
+      <h2 id="modalSubTitle">Dividir Item em Subetapas</h2>
+      <p id="modalSubDesc" style="font-size:0.85rem; color:var(--muted); margin-bottom:12px;">
+        Se um item tiver 4 instalações e você fizer 3, o app calcula 75% do valor desse item automaticamente.
+      </p>
+      <div class="form-group">
+        <label id="lblEditSubCount">Quantidade de subetapas (ex: 4)</label>
+        <input type="number" id="editSubCount" min="2" max="50" placeholder="4" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="btnCancelSub" onclick="closeModals()">Cancelar</button>
+        <button class="btn-primary" id="btnSaveSub" onclick="saveSubitemsToExisting()">Dividir Item</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TRANSLATIONS = {
+      pt: {
+        myJobs: "Minhas Obras",
+        backBtn: "← Obras",
+        newJobBtn: "+ Nova",
+        exportBackup: "Exportar Backup",
+        importBackup: "Importar Backup",
+        noJobsTitle: "Nenhuma obra cadastrada ainda.",
+        noJobsSub: "Toque em <strong>+ Nova</strong> para começar.",
+        completedLabel: "Concluído",
+        ofWord: "de",
+        deleteBtn: "Excluir",
+        confirmDeleteJob: "Tem certeza que deseja excluir esta obra?",
+        bottleLeft: "Falta",
+        remainingLabel: "Falta na Garrafa",
+        itemsWord: "itens",
+        itemsRemaining: "itens restantes",
+        itemsSectionTitle: "Itens da Instalação",
+        addItemBtn: "+ Adicionar Item",
+        noItems: "Nenhum item adicionado nesta obra.",
+        stepsWord: "etapas",
+        addSubBtn: "+ Subitens",
+        itemPrefix: "Item",
+        stepPrefix: "Etapa",
+        installPrefix: "Instalação",
+        modalNewProjTitle: "Nova Loja / Obra",
+        lblProjName: "Nome da Loja ou Obra",
+        phProjName: "Ex: Loja 402 - Centro",
+        lblProjMode: "Modo de Cobrança",
+        optFixed: "Valor Fechado (divide igual entre os itens)",
+        optCustom: "Valor Individual (cada item tem seu preço)",
+        lblProjTotal: "Valor Total da Obra ($)",
+        lblProjAuto: "Gerar quantos itens automaticamente? (Opcional)",
+        btnCancel: "Cancelar",
+        btnCreateProj: "Criar Obra",
+        alertEnterName: "Digite o nome da loja ou obra.",
+        modalNewItemTitle: "Adicionar Item",
+        lblItemName: "Nome / Descrição do Item",
+        lblItemPrice: "Valor deste Item ($)",
+        lblItemSub: "Dividir em subitens / etapas? (Ex: 4 instalações)",
+        btnSaveItem: "Salvar Item",
+        modalSubTitle: "Dividir Item em Subetapas",
+        modalSubDesc: "Se um item tiver 4 instalações e você fizer 3, o app calcula 75% do valor desse item automaticamente.",
+        lblEditSubCount: "Quantidade de subetapas (ex: 4)",
+        btnSaveSub: "Dividir Item",
+        alertMinSub: "Informe pelo menos 2 subetapas.",
+        alertBackupOk: "Backup restaurado com sucesso!",
+        alertBackupErr: "Arquivo inválido."
+      },
+      en: {
+        myJobs: "My Jobs",
+        backBtn: "← Jobs",
+        newJobBtn: "+ New",
+        exportBackup: "Export Backup",
+        importBackup: "Import Backup",
+        noJobsTitle: "No jobs added yet.",
+        noJobsSub: "Tap <strong>+ New</strong> to get started.",
+        completedLabel: "Completed",
+        ofWord: "of",
+        deleteBtn: "Delete",
+        confirmDeleteJob: "Are you sure you want to delete this job?",
+        bottleLeft: "Left",
+        remainingLabel: "Left in Bottle",
+        itemsWord: "items",
+        itemsRemaining: "items left",
+        itemsSectionTitle: "Installation Items",
+        addItemBtn: "+ Add Item",
+        noItems: "No items added to this job yet.",
+        stepsWord: "steps",
+        addSubBtn: "+ Sub-items",
+        itemPrefix: "Item",
+        stepPrefix: "Step",
+        installPrefix: "Install",
+        modalNewProjTitle: "New Store / Job",
+        lblProjName: "Store or Job Name",
+        phProjName: "Ex: Store #402",
+        lblProjMode: "Pricing Mode",
+        optFixed: "Flat Rate (split equally across items)",
+        optCustom: "Per Item (each item has its own price)",
+        lblProjTotal: "Total Job Amount ($)",
+        lblProjAuto: "Auto-generate how many items? (Optional)",
+        btnCancel: "Cancel",
+        btnCreateProj: "Create Job",
+        alertEnterName: "Please enter a store or job name.",
+        modalNewItemTitle: "Add Item",
+        lblItemName: "Item Name / Description",
+        lblItemPrice: "Item Price ($)",
+        lblItemSub: "Split into sub-items / steps? (Ex: 4 installs)",
+        btnSaveItem: "Save Item",
+        modalSubTitle: "Split Item into Sub-steps",
+        modalSubDesc: "If 1 item has 4 installs and you finish 3, the app automatically counts 75% of that item's value.",
+        lblEditSubCount: "Number of sub-steps (ex: 4)",
+        btnSaveSub: "Split Item",
+        alertMinSub: "Please enter at least 2 sub-steps.",
+        alertBackupOk: "Backup restored successfully!",
+        alertBackupErr: "Invalid backup file."
+      },
+      es: {
+        myJobs: "Mis Obras",
+        backBtn: "← Obras",
+        newJobBtn: "+ Nueva",
+        exportBackup: "Exportar Copia",
+        importBackup: "Importar Copia",
+        noJobsTitle: "Aún no hay obras registradas.",
+        noJobsSub: "Toca <strong>+ Nueva</strong> para empezar.",
+        completedLabel: "Completado",
+        ofWord: "de",
+        deleteBtn: "Eliminar",
+        confirmDeleteJob: "¿Seguro que deseas eliminar esta obra?",
+        bottleLeft: "Falta",
+        remainingLabel: "Falta en Botella",
+        itemsWord: "ítems",
+        itemsRemaining: "ítems restantes",
+        itemsSectionTitle: "Ítems de Instalación",
+        addItemBtn: "+ Agregar Ítem",
+        noItems: "No hay ítems agregados en esta obra.",
+        stepsWord: "etapas",
+        addSubBtn: "+ Subítems",
+        itemPrefix: "Ítem",
+        stepPrefix: "Etapa",
+        installPrefix: "Instalación",
+        modalNewProjTitle: "Nueva Tienda / Obra",
+        lblProjName: "Nombre de la Tienda u Obra",
+        phProjName: "Ej: Tienda 402",
+        lblProjMode: "Modo de Cobro",
+        optFixed: "Precio Cerrado (dividido igual entre ítems)",
+        optCustom: "Precio Individual (cada ítem tiene su precio)",
+        lblProjTotal: "Valor Total de la Obra ($)",
+        lblProjAuto: "¿Generar cuántos ítems automáticamente? (Opcional)",
+        btnCancel: "Cancelar",
+        btnCreateProj: "Crear Obra",
+        alertEnterName: "Ingresa el nombre de la tienda u obra.",
+        modalNewItemTitle: "Agregar Ítem",
+        lblItemName: "Nombre / Descripción del Ítem",
+        lblItemPrice: "Valor de este Ítem ($)",
+        lblItemSub: "¿Dividir en subítems / etapas? (Ej: 4 instalaciones)",
+        btnSaveItem: "Guardar Ítem",
+        modalSubTitle: "Dividir Ítem en Subetapas",
+        modalSubDesc: "Si 1 ítem tiene 4 instalaciones y completas 3, la app calcula automáticamente el 75% de su valor.",
+        lblEditSubCount: "Cantidad de subetapas (ej: 4)",
+        btnSaveSub: "Dividir Ítem",
+        alertMinSub: "Ingresa al menos 2 subetapas.",
+        alertBackupOk: "¡Copia restaurada con éxito!",
+        alertBackupErr: "Archivo inválido."
+      }
+    };
+
+    const STORAGE_KEY = 'medidor_obras_v1';
+    const LANG_KEY = 'medidor_obras_lang';
+    let currentLang = localStorage.getItem(LANG_KEY) || 'pt';
+    let projects = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let currentProjectId = null;
+    let editingItemId = null;
+
+    function t(key) {
+      return TRANSLATIONS[currentLang][key] || TRANSLATIONS['pt'][key] || key;
+    }
+
+    function setLanguage(lang) {
+      currentLang = lang;
+      localStorage.setItem(LANG_KEY, lang);
+      applyLanguage();
+    }
+
+    function applyLanguage() {
+      document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+      const activeBtn = document.getElementById('lang-' + currentLang);
+      if (activeBtn) activeBtn.classList.add('active');
+
+      document.getElementById('backBtn').innerText = t('backBtn');
+      document.getElementById('headerActionBtn').innerText = t('newJobBtn');
+      document.getElementById('exportBtn').innerText = t('exportBackup');
+      document.getElementById('importBtn').innerText = t('importBackup');
+      document.getElementById('bottleSubLabel').innerText = t('bottleLeft');
+      document.getElementById('doneLabel').innerText = t('completedLabel');
+      document.getElementById('remLabel').innerText = t('remainingLabel');
+      document.getElementById('itemsSectionTitle').innerText = t('itemsSectionTitle');
+      document.getElementById('addItemTopBtn').innerText = t('addItemBtn');
+
+      // Modals
+      document.getElementById('modalNewProjTitle').innerText = t('modalNewProjTitle');
+      document.getElementById('lblProjName').innerText = t('lblProjName');
+      document.getElementById('projName').placeholder = t('phProjName');
+      document.getElementById('lblProjMode').innerText = t('lblProjMode');
+      document.getElementById('optFixed').innerText = t('optFixed');
+      document.getElementById('optCustom').innerText = t('optCustom');
+      document.getElementById('lblProjTotal').innerText = t('lblProjTotal');
+      document.getElementById('lblProjAuto').innerText = t('lblProjAuto');
+      document.getElementById('btnCancelProj').innerText = t('btnCancel');
+      document.getElementById('btnCreateProj').innerText = t('btnCreateProj');
+
+      document.getElementById('modalNewItemTitle').innerText = t('modalNewItemTitle');
+      document.getElementById('lblItemName').innerText = t('lblItemName');
+      document.getElementById('lblItemPrice').innerText = t('lblItemPrice');
+      document.getElementById('lblItemSub').innerText = t('lblItemSub');
+      document.getElementById('btnCancelItem').innerText = t('btnCancel');
+      document.getElementById('btnSaveItem').innerText = t('btnSaveItem');
+
+      document.getElementById('modalSubTitle').innerText = t('modalSubTitle');
+      document.getElementById('modalSubDesc').innerText = t('modalSubDesc');
+      document.getElementById('lblEditSubCount').innerText = t('lblEditSubCount');
+      document.getElementById('btnCancelSub').innerText = t('btnCancel');
+      document.getElementById('btnSaveSub').innerText = t('btnSaveSub');
+
+      if (currentProjectId) {
+        const proj = projects.find(p => p.id === currentProjectId);
+        if (proj) document.getElementById('headerTitle').innerText = proj.name;
+        renderProjectDetail();
+      } else {
+        document.getElementById('headerTitle').innerText = t('myJobs');
+        renderProjects();
+      }
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+    }
+
+    function formatMoney(val) {
+      return '$' + Number(val || 0).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function calculateProjectStats(project) {
+      const totalItems = project.items.length;
+      if (totalItems === 0) {
+        return {
+          totalValue: project.mode === 'fixed' ? Number(project.totalValue || 0) : 0,
+          doneValue: 0,
+          remValue: project.mode === 'fixed' ? Number(project.totalValue || 0) : 0,
+          donePercent: 0,
+          remPercent: 100,
+          completedUnits: 0,
+          totalItems: 0
+        };
+      }
+
+      let totalValue = 0;
+      let doneValue = 0;
+      let completedUnits = 0;
+
+      const fixedUnitValue = project.mode === 'fixed'
+        ? Number(project.totalValue || 0) / totalItems
+        : 0;
+
+      project.items.forEach(item => {
+        const itemVal = project.mode === 'fixed' ? fixedUnitValue : Number(item.price || 0);
+        totalValue += itemVal;
+
+        let itemFraction = 0;
+        if (item.subitems && item.subitems.length > 0) {
+          const doneSubs = item.subitems.filter(s => s.done).length;
+          itemFraction = doneSubs / item.subitems.length;
+        } else {
+          itemFraction = item.done ? 1 : 0;
+        }
+
+        doneValue += itemVal * itemFraction;
+        completedUnits += itemFraction;
+      });
+
+      const donePercent = totalValue > 0
+        ? (doneValue / totalValue) * 100
+        : (completedUnits / totalItems) * 100;
+
+      const remPercent = Math.max(0, 100 - donePercent);
+      const remValue = Math.max(0, totalValue - doneValue);
+
+      return {
+        totalValue,
+        doneValue,
+        remValue,
+        donePercent,
+        remPercent,
+        completedUnits,
+        totalItems
+      };
+    }
+
+    function showHome() {
+      currentProjectId = null;
+      document.getElementById('homeView').style.display = 'block';
+      document.getElementById('projectView').style.display = 'none';
+      document.getElementById('backBtn').style.display = 'none';
+      document.getElementById('headerTitle').innerText = t('myJobs');
+      document.getElementById('headerActionBtn').style.display = 'inline-block';
+      renderProjects();
+    }
+
+    function openProject(id) {
+      currentProjectId = id;
+      const proj = projects.find(p => p.id === id);
+      if (!proj) return;
+
+      document.getElementById('homeView').style.display = 'none';
+      document.getElementById('projectView').style.display = 'block';
+      document.getElementById('backBtn').style.display = 'inline-block';
+      document.getElementById('headerTitle').innerText = proj.name;
+      document.getElementById('headerActionBtn').style.display = 'none';
+      renderProjectDetail();
+    }
+
+    function renderProjects() {
+      const container = document.getElementById('projectsList');
+      if (projects.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <p style="font-size:1.1rem; margin-bottom:8px;">${t('noJobsTitle')}</p>
+            <p style="font-size:0.9rem;">${t('noJobsSub')}</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = projects.map(proj => {
+        const stats = calculateProjectStats(proj);
+        return `
+          <div class="project-card">
+            <div class="project-info" onclick="openProject('${proj.id}')">
+              <div class="project-title">${proj.name}</div>
+              <div class="project-meta">
+                ${t('completedLabel')}: <strong>${stats.donePercent.toFixed(1)}%</strong> (${formatMoney(stats.doneValue)} ${t('ofWord')} ${formatMoney(stats.totalValue)})
+              </div>
+              <div class="mini-bar">
+                <div class="mini-bar-fill" style="width: ${stats.donePercent}%"></div>
+              </div>
+            </div>
+            <button class="btn-danger" onclick="deleteProject('${proj.id}')">${t('deleteBtn')}</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderProjectDetail() {
+      const proj = projects.find(p => p.id === currentProjectId);
+      if (!proj) return;
+
+      const stats = calculateProjectStats(proj);
+      const fixedUnitValue = (proj.mode === 'fixed' && proj.items.length > 0)
+        ? Number(proj.totalValue || 0) / proj.items.length
+        : 0;
+
+      document.getElementById('bottleLiquid').style.height = stats.remPercent + '%';
+      document.getElementById('bottlePercent').innerText = stats.remPercent.toFixed(0) + '%';
+
+      document.getElementById('donePercentText').innerText = stats.donePercent.toFixed(1) + '%';
+      document.getElementById('doneMoneyText').innerText = formatMoney(stats.doneValue);
+      document.getElementById('doneItemsText').innerText = `${stats.completedUnits.toFixed(2).replace(/\.00$/, '')} ${t('ofWord')} ${stats.totalItems} ${t('itemsWord')}`;
+
+      document.getElementById('remPercentText').innerText = stats.remPercent.toFixed(1) + '%';
+      document.getElementById('remMoneyText').innerText = formatMoney(stats.remValue);
+      const remUnits = Math.max(0, stats.totalItems - stats.completedUnits);
+      document.getElementById('remItemsText').innerText = `${remUnits.toFixed(2).replace(/\.00$/, '')} ${t('itemsRemaining')}`;
+
+      const itemsContainer = document.getElementById('itemsList');
+      if (proj.items.length === 0) {
+        itemsContainer.innerHTML = `<div class="empty-state">${t('noItems')}</div>`;
+        return;
+      }
+
+      itemsContainer.innerHTML = proj.items.map(item => {
+        const itemPrice = proj.mode === 'fixed' ? fixedUnitValue : Number(item.price || 0);
+        const hasSubs = item.subitems && item.subitems.length > 0;
+
+        let isComplete = false;
+        let isPartial = false;
+        let earnedFromItem = 0;
+
+        if (hasSubs) {
+          const doneCount = item.subitems.filter(s => s.done).length;
+          isComplete = doneCount === item.subitems.length;
+          isPartial = doneCount > 0 && !isComplete;
+          earnedFromItem = itemPrice * (doneCount / item.subitems.length);
+        } else {
+          isComplete = !!item.done;
+          earnedFromItem = isComplete ? itemPrice : 0;
+        }
+
+        const checkClass = isComplete ? 'checked' : (isPartial ? 'partial' : '');
+        const checkSymbol = isComplete ? '✓' : (isPartial ? '−' : '');
+
+        let subitemsHtml = '';
+        if (hasSubs) {
+          subitemsHtml = `
+            <div class="subitems-box">
+              ${item.subitems.map((sub, idx) => `
+                <div class="subitem-row">
+                  <label class="sub-check">
+                    <input type="checkbox" ${sub.done ? 'checked' : ''} onchange="toggleSubitem('${item.id}', ${idx})" />
+                    <span style="${sub.done ? 'text-decoration:line-through; color:var(--muted);' : ''}">${sub.name}</span>
+                  </label>
+                  <span style="font-size:0.8rem; color:var(--muted);">${formatMoney(itemPrice / item.subitems.length)}</span>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+
+        return `
+          <div class="item-card ${isComplete ? 'completed' : ''}">
+            <div class="item-header">
+              <button class="checkbox-btn ${checkClass}" onclick="toggleItem('${item.id}')">${checkSymbol}</button>
+              <div class="item-details">
+                <div class="item-name">${item.name}</div>
+                <div class="item-price">
+                  ${formatMoney(earnedFromItem)} / ${formatMoney(itemPrice)}
+                  ${hasSubs ? `<span style="color:var(--muted); font-weight:400;"> (${item.subitems.filter(s=>s.done).length}/${item.subitems.length} ${t('stepsWord')})</span>` : ''}
+                </div>
+              </div>
+              ${!hasSubs ? `<button class="btn-secondary btn-sm" onclick="openSubitemModal('${item.id}')">${t('addSubBtn')}</button>` : ''}
+              <button class="btn-danger" onclick="deleteItem('${item.id}')">X</button>
+            </div>
+            ${subitemsHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openNewProjectModal() {
+      document.getElementById('projName').value = '';
+      document.getElementById('projTotalValue').value = '';
+      document.getElementById('projAutoItems').value = '';
+      document.getElementById('projMode').value = 'fixed';
+      toggleProjectModeFields();
+      document.getElementById('newProjectModal').classList.add('active');
+    }
+
+    function toggleProjectModeFields() {
+      const mode = document.getElementById('projMode').value;
+      document.getElementById('fixedModeFields').style.display = mode === 'fixed' ? 'block' : 'none';
+    }
+
+    function createProject() {
+      const name = document.getElementById('projName').value.trim();
+      if (!name) return alert(t('alertEnterName'));
+
+      const mode = document.getElementById('projMode').value;
+      const totalValue = parseFloat(document.getElementById('projTotalValue').value) || 0;
+      const autoCount = parseInt(document.getElementById('projAutoItems').value) || 0;
+
+      const items = [];
+      if (mode === 'fixed' && autoCount > 0) {
+        for (let i = 1; i <= autoCount; i++) {
+          items.push({
+            id: 'item_' + Date.now() + '_' + i,
+            name: `${t('itemPrefix')} ${i}`,
+            price: 0,
+            done: false,
+            subitems: []
+          });
+        }
+      }
+
+      const newProj = {
+        id: 'proj_' + Date.now(),
+        name,
+        mode,
+        totalValue,
+        items
+      };
+
+      projects.unshift(newProj);
+      saveData();
+      closeModals();
+      openProject(newProj.id);
+    }
+
+    function deleteProject(id) {
+      if (!confirm(t('confirmDeleteJob'))) return;
+      projects = projects.filter(p => p.id !== id);
+      saveData();
+      renderProjects();
+    }
+
+    function openNewItemModal() {
+      const proj = projects.find(p => p.id === currentProjectId);
+      document.getElementById('itemName').value = `${t('itemPrefix')} ${proj.items.length + 1}`;
+      document.getElementById('itemPrice').value = '';
+      document.getElementById('itemSubCount').value = '';
+      document.getElementById('customPriceGroup').style.display = proj.mode === 'custom' ? 'block' : 'none';
+      document.getElementById('newItemModal').classList.add('active');
+    }
+
+    function addItem() {
+      const proj = projects.find(p => p.id === currentProjectId);
+      const name = document.getElementById('itemName').value.trim() || `${t('itemPrefix')} ${proj.items.length + 1}`;
+      const price = parseFloat(document.getElementById('itemPrice').value) || 0;
+      const subCount = parseInt(document.getElementById('itemSubCount').value) || 0;
+
+      const subitems = [];
+      if (subCount >= 2) {
+        for (let i = 1; i <= subCount; i++) {
+          subitems.push({ name: `${t('stepPrefix')} ${i}`, done: false });
+        }
+      }
+
+      proj.items.push({
+        id: 'item_' + Date.now(),
+        name,
+        price,
+        done: false,
+        subitems
+      });
+
+      saveData();
+      closeModals();
+      renderProjectDetail();
+    }
+
+    function toggleItem(itemId) {
+      const proj = projects.find(p => p.id === currentProjectId);
+      const item = proj.items.find(i => i.id === itemId);
+      if (!item) return;
+
+      if (item.subitems && item.subitems.length > 0) {
+        const allDone = item.subitems.every(s => s.done);
+        item.subitems.forEach(s => s.done = !allDone);
+        item.done = !allDone;
+      } else {
+        item.done = !item.done;
+      }
+
+      saveData();
+      renderProjectDetail();
+    }
+
+    function toggleSubitem(itemId, subIndex) {
+      const proj = projects.find(p => p.id === currentProjectId);
+      const item = proj.items.find(i => i.id === itemId);
+      if (!item || !item.subitems[subIndex]) return;
+
+      item.subitems[subIndex].done = !item.subitems[subIndex].done;
+      item.done = item.subitems.every(s => s.done);
+
+      saveData();
+      renderProjectDetail();
+    }
+
+    function openSubitemModal(itemId) {
+      editingItemId = itemId;
+      document.getElementById('editSubCount').value = 4;
+      document.getElementById('subitemModal').classList.add('active');
+    }
+
+    function saveSubitemsToExisting() {
+      const count = parseInt(document.getElementById('editSubCount').value) || 0;
+      if (count < 2) return alert(t('alertMinSub'));
+
+      const proj = projects.find(p => p.id === currentProjectId);
+      const item = proj.items.find(i => i.id === editingItemId);
+      if (!item) return;
+
+      item.subitems = [];
+      for (let i = 1; i <= count; i++) {
+        item.subitems.push({ name: `${t('installPrefix')} ${i}`, done: item.done });
+      }
+
+      saveData();
+      closeModals();
+      renderProjectDetail();
+    }
+
+    function deleteItem(itemId) {
+      const proj = projects.find(p => p.id === currentProjectId);
+      proj.items = proj.items.filter(i => i.id !== itemId);
+      saveData();
+      renderProjectDetail();
+    }
+
+    function closeModals() {
+      document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('active'));
+    }
+
+    function exportBackup() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(projects, null, 2));
+      const a = document.createElement('a');
+      a.setAttribute("href", dataStr);
+      a.setAttribute("download", "backup_obras_" + new Date().toISOString().slice(0,10) + ".json");
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (Array.isArray(imported)) {
+            projects = imported;
+            saveData();
+            renderProjects();
+            alert(t('alertBackupOk'));
+          }
+        } catch (err) {
+          alert(t('alertBackupErr'));
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    applyLanguage();
+  </script>
+</body>
+</html>
