@@ -670,6 +670,7 @@
         modalEditItemTitle: "Editar Item",
         lblItemName: "Nome / Descrição do Item",
         lblItemPrice: "Valor deste Item ($)",
+        lblItemPriceFixed: "Valor individual (opcional)",
         lblSubitemsSection: "Subitens / Etapas (Opcional)",
         btnAddSubRow: "+ Subetapa",
         btnSaveItem: "Salvar Item",
@@ -717,6 +718,7 @@
         modalEditItemTitle: "Edit Item",
         lblItemName: "Item Name / Description",
         lblItemPrice: "Item Price ($)",
+        lblItemPriceFixed: "Individual price (optional)",
         lblSubitemsSection: "Sub-items / Steps (Optional)",
         btnAddSubRow: "+ Sub-step",
         btnSaveItem: "Save Item",
@@ -764,6 +766,7 @@
         modalEditItemTitle: "Editar Ítem",
         lblItemName: "Nombre / Descripción del Ítem",
         lblItemPrice: "Valor de este Ítem ($)",
+        lblItemPriceFixed: "Precio individual (opcional)",
         lblSubitemsSection: "Subítems / Etapas (Opcional)",
         btnAddSubRow: "+ Subetapa",
         btnSaveItem: "Guardar Ítem",
@@ -829,7 +832,10 @@
       document.getElementById('btnSaveProj').innerText = t('btnSaveProj');
 
       document.getElementById('lblItemName').innerText = t('lblItemName');
-      document.getElementById('lblItemPrice').innerText = t('lblItemPrice');
+      const currentProj = currentProjectId ? projects.find(p => p.id === currentProjectId) : null;
+      document.getElementById('lblItemPrice').innerText = (currentProj && currentProj.mode === 'fixed')
+        ? t('lblItemPriceFixed')
+        : t('lblItemPrice');
       document.getElementById('lblSubitemsSection').innerText = t('lblSubitemsSection');
       document.getElementById('btnAddSubRow').innerText = t('btnAddSubRow');
       document.getElementById('btnCancelItem').innerText = t('btnCancel');
@@ -856,6 +862,45 @@
       });
     }
 
+    function calculateItemValues(project) {
+      const totalItems = project.items.length;
+
+      if (project.mode !== 'fixed') {
+        return project.items.map(item => Number(item.price || 0));
+      }
+
+      const overrides = project.items.map(item => Number(item.price || 0));
+      const assignedTotal = overrides.reduce((sum, price) => sum + (price > 0 ? price : 0), 0);
+
+      const unassignedCount = overrides.filter(price => price <= 0).length;
+      const remaining = Math.max(0, Number(project.totalValue || 0) - assignedTotal);
+
+      const equalValue = unassignedCount > 0
+        ? remaining / unassignedCount
+        : 0;
+
+      return overrides.map(price => price > 0 ? price : equalValue);
+    }
+
+    function validateFixedPrices(items, totalValue) {
+      const assigned = items
+        .map(item => Number(item.price || 0))
+        .filter(price => price > 0);
+
+      const assignedTotal = assigned.reduce((sum, price) => sum + price, 0);
+
+      if (assignedTotal > totalValue + 0.01) {
+        return "A soma dos valores individuais ultrapassa o valor total da obra.";
+      }
+
+      if (items.length > 0 && assigned.length === items.length &&
+          Math.abs(assignedTotal - totalValue) > 0.01) {
+        return "Todos os itens possuem valores individuais. A soma deles precisa ser igual ao valor total da obra.";
+      }
+
+      return null;
+    }
+
     function calculateProjectStats(project) {
       const totalItems = project.items.length;
       if (totalItems === 0) {
@@ -870,16 +915,13 @@
         };
       }
 
+      const itemValues = calculateItemValues(project);
       let totalValue = 0;
       let doneValue = 0;
       let completedUnits = 0;
 
-      const fixedUnitValue = project.mode === 'fixed'
-        ? Number(project.totalValue || 0) / totalItems
-        : 0;
-
-      project.items.forEach(item => {
-        const itemVal = project.mode === 'fixed' ? fixedUnitValue : Number(item.price || 0);
+      project.items.forEach((item, idx) => {
+        const itemVal = itemValues[idx] || 0;
         totalValue += itemVal;
 
         let itemFraction = 0;
@@ -976,10 +1018,7 @@
 
       document.getElementById('headerTitle').innerText = proj.name;
       const stats = calculateProjectStats(proj);
-
-      const fixedUnitValue = (proj.mode === 'fixed' && proj.items.length > 0)
-        ? Number(proj.totalValue || 0) / proj.items.length
-        : 0;
+      const itemValues = calculateItemValues(proj);
 
       document.getElementById('bottleLiquid').style.height = stats.remPercent + '%';
       document.getElementById('bottlePercent').innerText = stats.remPercent.toFixed(0) + '%';
@@ -1003,10 +1042,8 @@
         return;
       }
 
-      itemsContainer.innerHTML = proj.items.map(item => {
-        const itemPrice = proj.mode === 'fixed'
-          ? fixedUnitValue
-          : Number(item.price || 0);
+      itemsContainer.innerHTML = proj.items.map((item, itemIdx) => {
+        const itemPrice = itemValues[itemIdx] || 0;
 
         const hasSubs = item.subitems && item.subitems.length > 0;
         const isExpanded = expandedItems.has(item.id);
@@ -1154,13 +1191,15 @@
         const proj = projects.find(p => p.id === editingProjectId);
         if (!proj) return;
 
-        if (mode === 'fixed' && targetCount >= 0 && targetCount !== proj.items.length) {
-          if (targetCount < proj.items.length) {
+        let nextItems = proj.items.map(i => ({ ...i }));
+
+        if (mode === 'fixed' && targetCount >= 0 && targetCount !== nextItems.length) {
+          if (targetCount < nextItems.length) {
             if (!confirm(t('confirmReduceItems'))) return;
-            proj.items = proj.items.slice(0, targetCount);
+            nextItems = nextItems.slice(0, targetCount);
           } else {
-            for (let i = proj.items.length + 1; i <= targetCount; i++) {
-              proj.items.push({
+            for (let i = nextItems.length + 1; i <= targetCount; i++) {
+              nextItems.push({
                 id: 'item_' + Date.now() + '_' + i,
                 name: `${t('itemPrefix')} ${i}`,
                 price: 0,
@@ -1171,6 +1210,12 @@
           }
         }
 
+        if (mode === 'fixed') {
+          const validationError = validateFixedPrices(nextItems, totalValue);
+          if (validationError) return alert(validationError);
+        }
+
+        proj.items = nextItems;
         proj.name = name;
         proj.mode = mode;
         proj.totalValue = totalValue;
@@ -1224,7 +1269,10 @@
       if (!proj) return;
       editingItemId = itemId;
 
-      document.getElementById('customPriceGroup').style.display = proj.mode === 'custom' ? 'block' : 'none';
+      document.getElementById('customPriceGroup').style.display = 'block';
+      document.getElementById('lblItemPrice').innerText = proj.mode === 'fixed'
+        ? t('lblItemPriceFixed')
+        : t('lblItemPrice');
 
       if (itemId) {
         const item = proj.items.find(i => i.id === itemId);
@@ -1286,6 +1334,14 @@
         name: s.name.trim() || `${t('stepPrefix')} ${idx + 1}`,
         done: !!s.done
       }));
+
+      if (proj.mode === 'fixed') {
+        const candidateItems = editingItemId
+          ? proj.items.map(i => i.id === editingItemId ? { ...i, price } : i)
+          : [...proj.items, { id: 'item_draft', price }];
+        const validationError = validateFixedPrices(candidateItems, Number(proj.totalValue || 0));
+        if (validationError) return alert(validationError);
+      }
 
       if (editingItemId) {
         const item = proj.items.find(i => i.id === editingItemId);
