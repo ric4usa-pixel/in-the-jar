@@ -10,6 +10,7 @@
     :root {
       --bg: #0f172a;
       --card: #1e293b;
+      --card-alt: #243247;
       --card-light: #334155;
       --text: #f8fafc;
       --muted: #94a3b8;
@@ -19,6 +20,7 @@
       --warning: #f59e0b;
       --danger: #ef4444;
       --border: #334155;
+      --border-alt: #3f516b;
     }
 
     * {
@@ -143,6 +145,11 @@
       justify-content: space-between;
       align-items: center;
       gap: 10px;
+    }
+
+    .project-card:nth-child(even) {
+      background: var(--card-alt);
+      border-color: var(--border-alt);
     }
 
     .project-info {
@@ -299,6 +306,11 @@
       border-radius: 12px;
       padding: 14px;
       margin-bottom: 10px;
+    }
+
+    .item-card:nth-child(even) {
+      background: var(--card-alt);
+      border-color: var(--border-alt);
     }
 
     .item-card.completed {
