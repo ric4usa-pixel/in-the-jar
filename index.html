@@ -471,6 +471,33 @@
       padding: 40px 20px;
       color: var(--muted);
     }
+    
+.item-expand-btn {
+  background: var(--card-light);
+  color: var(--text);
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  border-radius: 8px;
+}
+
+.item-expand-btn:active {
+  transform: scale(0.94);
+}
+
+.item-card .subitems-box {
+  display: none;
+}
+
+.item-card.expanded .subitems-box {
+  display: block;
+}
+
   </style>
 </head>
 <body>
@@ -754,6 +781,19 @@
     let editingProjectId = null;
     let editingItemId = null;
     let tempSubitems = [];
+    
+const expandedItems = new Set();
+
+function toggleItemExpanded(itemId) {
+  if (expandedItems.has(itemId)) {
+    expandedItems.delete(itemId);
+  } else {
+    expandedItems.add(itemId);
+  }
+
+  renderProjectDetail();
+}
+
 
     function t(key) {
       return TRANSLATIONS[currentLang][key] || TRANSLATIONS['pt'][key] || key;
@@ -885,283 +925,150 @@
       renderProjects();
     }
 
-    function openProject(id) {
-      currentProjectId = id;
-      const proj = projects.find(p => p.id === id);
-      if (!proj) return;
 
-      document.getElementById('homeView').style.display = 'none';
-      document.getElementById('projectView').style.display = 'block';
-      document.getElementById('backBtn').style.display = 'inline-block';
-      document.getElementById('editCurrentProjBtn').style.display = 'inline-block';
-      document.getElementById('headerTitle').innerText = proj.name;
-      document.getElementById('headerActionBtn').style.display = 'none';
-      renderProjectDetail();
+function renderProjectDetail() {
+  const proj = projects.find(p => p.id === currentProjectId);
+  if (!proj) return;
+
+  document.getElementById('headerTitle').innerText = proj.name;
+  const stats = calculateProjectStats(proj);
+
+  const fixedUnitValue = (proj.mode === 'fixed' && proj.items.length > 0)
+    ? Number(proj.totalValue || 0) / proj.items.length
+    : 0;
+
+  document.getElementById('bottleLiquid').style.height = stats.remPercent + '%';
+  document.getElementById('bottlePercent').innerText = stats.remPercent.toFixed(0) + '%';
+
+  document.getElementById('donePercentText').innerText = stats.donePercent.toFixed(1) + '%';
+  document.getElementById('doneMoneyText').innerText = formatMoney(stats.doneValue);
+  document.getElementById('doneItemsText').innerText =
+    `${stats.completedUnits.toFixed(2).replace(/\.00$/, '')} ${t('ofWord')} ${stats.totalItems} ${t('itemsWord')}`;
+
+  document.getElementById('remPercentText').innerText = stats.remPercent.toFixed(1) + '%';
+  document.getElementById('remMoneyText').innerText = formatMoney(stats.remValue);
+
+  const remUnits = Math.max(0, stats.totalItems - stats.completedUnits);
+  document.getElementById('remItemsText').innerText =
+    `${remUnits.toFixed(2).replace(/\.00$/, '')} ${t('itemsRemaining')}`;
+
+  const itemsContainer = document.getElementById('itemsList');
+
+  if (proj.items.length === 0) {
+    itemsContainer.innerHTML = `<div class="empty-state">${t('noItems')}</div>`;
+    return;
+  }
+
+  itemsContainer.innerHTML = proj.items.map(item => {
+    const itemPrice = proj.mode === 'fixed'
+      ? fixedUnitValue
+      : Number(item.price || 0);
+
+    const hasSubs = item.subitems && item.subitems.length > 0;
+    const isExpanded = expandedItems.has(item.id);
+
+    let isComplete = false;
+    let isPartial = false;
+    let earnedFromItem = 0;
+
+    if (hasSubs) {
+      const doneCount = item.subitems.filter(s => s.done).length;
+
+      isComplete = doneCount === item.subitems.length;
+      isPartial = doneCount > 0 && !isComplete;
+
+      earnedFromItem = itemPrice * (doneCount / item.subitems.length);
+    } else {
+      isComplete = !!item.done;
+      earnedFromItem = isComplete ? itemPrice : 0;
     }
 
-    function renderProjects() {
-      const container = document.getElementById('projectsList');
-      if (projects.length === 0) {
-        container.innerHTML = `
-          <div class="empty-state">
-            <p style="font-size:1.1rem; margin-bottom:8px;">${t('noJobsTitle')}</p>
-            <p style="font-size:0.9rem;">${t('noJobsSub')}</p>
-          </div>`;
-        return;
-      }
+    const checkClass = isComplete
+      ? 'checked'
+      : (isPartial ? 'partial' : '');
 
-      container.innerHTML = projects.map(proj => {
-        const stats = calculateProjectStats(proj);
-        return `
-          <div class="project-card">
-            <div class="project-info" onclick="openProject('${proj.id}')">
-              <div class="project-title">${proj.name}</div>
-              <div class="project-meta">
-                ${t('completedLabel')}: <strong>${stats.donePercent.toFixed(1)}%</strong> (${formatMoney(stats.doneValue)} ${t('ofWord')} ${formatMoney(stats.totalValue)})
-              </div>
-              <div class="mini-bar">
-                <div class="mini-bar-fill" style="width: ${stats.donePercent}%"></div>
-              </div>
+    const checkSymbol = isComplete
+      ? '✓'
+      : (isPartial ? '−' : '');
+
+    let subitemsHtml = '';
+
+    if (hasSubs) {
+      subitemsHtml = `
+        <div class="subitems-box">
+          ${item.subitems.map((sub, idx) => `
+            <div class="subitem-row">
+              <label class="sub-check">
+                <input
+                  type="checkbox"
+                  ${sub.done ? 'checked' : ''}
+                  onchange="toggleSubitem('${item.id}', ${idx})"
+                />
+                <span style="${sub.done ? 'text-decoration:line-through; color:var(--muted);' : ''}">
+                  ${sub.name}
+                </span>
+              </label>
+
+              <span style="font-size:0.8rem; color:var(--muted);">
+                ${formatMoney(itemPrice / item.subitems.length)}
+              </span>
             </div>
-            <div class="card-actions">
-              <button class="btn-secondary btn-sm" onclick="openProjectModal('${proj.id}')">${t('editBtn')}</button>
-              <button class="btn-danger" onclick="deleteProject('${proj.id}')">${t('deleteBtn')}</button>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function renderProjectDetail() {
-      const proj = projects.find(p => p.id === currentProjectId);
-      if (!proj) return;
-
-      document.getElementById('headerTitle').innerText = proj.name;
-      const stats = calculateProjectStats(proj);
-      const fixedUnitValue = (proj.mode === 'fixed' && proj.items.length > 0)
-        ? Number(proj.totalValue || 0) / proj.items.length
-        : 0;
-
-      document.getElementById('bottleLiquid').style.height = stats.remPercent + '%';
-      document.getElementById('bottlePercent').innerText = stats.remPercent.toFixed(0) + '%';
-
-      document.getElementById('donePercentText').innerText = stats.donePercent.toFixed(1) + '%';
-      document.getElementById('doneMoneyText').innerText = formatMoney(stats.doneValue);
-      document.getElementById('doneItemsText').innerText = `${stats.completedUnits.toFixed(2).replace(/\.00$/, '')} ${t('ofWord')} ${stats.totalItems} ${t('itemsWord')}`;
-
-      document.getElementById('remPercentText').innerText = stats.remPercent.toFixed(1) + '%';
-      document.getElementById('remMoneyText').innerText = formatMoney(stats.remValue);
-      const remUnits = Math.max(0, stats.totalItems - stats.completedUnits);
-      document.getElementById('remItemsText').innerText = `${remUnits.toFixed(2).replace(/\.00$/, '')} ${t('itemsRemaining')}`;
-
-      const itemsContainer = document.getElementById('itemsList');
-      if (proj.items.length === 0) {
-        itemsContainer.innerHTML = `<div class="empty-state">${t('noItems')}</div>`;
-        return;
-      }
-
-      itemsContainer.innerHTML = proj.items.map(item => {
-        const itemPrice = proj.mode === 'fixed' ? fixedUnitValue : Number(item.price || 0);
-        const hasSubs = item.subitems && item.subitems.length > 0;
-
-        let isComplete = false;
-        let isPartial = false;
-        let earnedFromItem = 0;
-
-        if (hasSubs) {
-          const doneCount = item.subitems.filter(s => s.done).length;
-          isComplete = doneCount === item.subitems.length;
-          isPartial = doneCount > 0 && !isComplete;
-          earnedFromItem = itemPrice * (doneCount / item.subitems.length);
-        } else {
-          isComplete = !!item.done;
-          earnedFromItem = isComplete ? itemPrice : 0;
-        }
-
-        const checkClass = isComplete ? 'checked' : (isPartial ? 'partial' : '');
-        const checkSymbol = isComplete ? '✓' : (isPartial ? '−' : '');
-
-        let subitemsHtml = '';
-        if (hasSubs) {
-          subitemsHtml = `
-            <div class="subitems-box">
-              ${item.subitems.map((sub, idx) => `
-                <div class="subitem-row">
-                  <label class="sub-check">
-                    <input type="checkbox" ${sub.done ? 'checked' : ''} onchange="toggleSubitem('${item.id}', ${idx})" />
-                    <span style="${sub.done ? 'text-decoration:line-through; color:var(--muted);' : ''}">${sub.name}</span>
-                  </label>
-                  <span style="font-size:0.8rem; color:var(--muted);">${formatMoney(itemPrice / item.subitems.length)}</span>
-                </div>
-              `).join('')}
-            </div>
-          `;
-        }
-
-        return `
-          <div class="item-card ${isComplete ? 'completed' : ''}">
-            <div class="item-header">
-              <button class="checkbox-btn ${checkClass}" onclick="toggleItem('${item.id}')">${checkSymbol}</button>
-              <div class="item-details">
-                <div class="item-name">${item.name}</div>
-                <div class="item-price">
-                  ${formatMoney(earnedFromItem)} / ${formatMoney(itemPrice)}
-                  ${hasSubs ? `<span style="color:var(--muted); font-weight:400;"> (${item.subitems.filter(s=>s.done).length}/${item.subitems.length} ${t('stepsWord')})</span>` : ''}
-                </div>
-              </div>
-              <button class="btn-secondary btn-sm" onclick="openItemModal('${item.id}')">${t('editBtn')}</button>
-              <button class="btn-danger" onclick="deleteItem('${item.id}')">X</button>
-            </div>
-            ${subitemsHtml}
-          </div>
-        `;
-      }).join('');
-    }
-
-    // MODAL OBRA (CRIAR OU EDITAR)
-    function openProjectModal(projId) {
-      editingProjectId = projId;
-      if (projId) {
-        const proj = projects.find(p => p.id === projId);
-        if (!proj) return;
-        document.getElementById('modalProjTitle').innerText = t('modalEditProjTitle');
-        document.getElementById('lblProjAuto').innerText = t('lblProjAutoEdit');
-        document.getElementById('projName').value = proj.name;
-        document.getElementById('projMode').value = proj.mode;
-        document.getElementById('projTotalValue').value = proj.totalValue || '';
-        document.getElementById('projAutoItems').value = proj.items.length;
-      } else {
-        document.getElementById('modalProjTitle').innerText = t('modalNewProjTitle');
-        document.getElementById('lblProjAuto').innerText = t('lblProjAutoCreate');
-        document.getElementById('projName').value = '';
-        document.getElementById('projMode').value = 'fixed';
-        document.getElementById('projTotalValue').value = '';
-        document.getElementById('projAutoItems').value = '';
-      }
-      toggleProjectModeFields();
-      document.getElementById('projectModal').classList.add('active');
-    }
-
-    function toggleProjectModeFields() {
-      const mode = document.getElementById('projMode').value;
-      document.getElementById('fixedModeFields').style.display = mode === 'fixed' ? 'block' : 'none';
-    }
-
-    function saveProjectForm() {
-      const name = document.getElementById('projName').value.trim();
-      if (!name) return alert(t('alertEnterName'));
-
-      const mode = document.getElementById('projMode').value;
-      const totalValue = parseFloat(document.getElementById('projTotalValue').value) || 0;
-      const targetCount = parseInt(document.getElementById('projAutoItems').value) || 0;
-
-      if (editingProjectId) {
-        const proj = projects.find(p => p.id === editingProjectId);
-        if (!proj) return;
-
-        if (mode === 'fixed' && targetCount >= 0 && targetCount !== proj.items.length) {
-          if (targetCount < proj.items.length) {
-            if (!confirm(t('confirmReduceItems'))) return;
-            proj.items = proj.items.slice(0, targetCount);
-          } else {
-            for (let i = proj.items.length + 1; i <= targetCount; i++) {
-              proj.items.push({
-                id: 'item_' + Date.now() + '_' + i,
-                name: `${t('itemPrefix')} ${i}`,
-                price: 0,
-                done: false,
-                subitems: []
-              });
-            }
-          }
-        }
-
-        proj.name = name;
-        proj.mode = mode;
-        proj.totalValue = totalValue;
-
-        saveData();
-        closeModals();
-        if (currentProjectId === proj.id) {
-          renderProjectDetail();
-        } else {
-          renderProjects();
-        }
-      } else {
-        const items = [];
-        if (mode === 'fixed' && targetCount > 0) {
-          for (let i = 1; i <= targetCount; i++) {
-            items.push({
-              id: 'item_' + Date.now() + '_' + i,
-              name: `${t('itemPrefix')} ${i}`,
-              price: 0,
-              done: false,
-              subitems: []
-            });
-          }
-        }
-
-        const newProj = {
-          id: 'proj_' + Date.now(),
-          name,
-          mode,
-          totalValue,
-          items
-        };
-
-        projects.unshift(newProj);
-        saveData();
-        closeModals();
-        openProject(newProj.id);
-      }
-    }
-
-    function deleteProject(id) {
-      if (!confirm(t('confirmDeleteJob'))) return;
-      projects = projects.filter(p => p.id !== id);
-      saveData();
-      renderProjects();
-    }
-
-    // MODAL ITEM (CRIAR OU EDITAR COM SUBITENS)
-    function openItemModal(itemId) {
-      const proj = projects.find(p => p.id === currentProjectId);
-      if (!proj) return;
-      editingItemId = itemId;
-
-      document.getElementById('customPriceGroup').style.display = proj.mode === 'custom' ? 'block' : 'none';
-
-      if (itemId) {
-        const item = proj.items.find(i => i.id === itemId);
-        if (!item) return;
-        document.getElementById('modalItemTitle').innerText = t('modalEditItemTitle');
-        document.getElementById('itemName').value = item.name;
-        document.getElementById('itemPrice').value = item.price || '';
-        tempSubitems = (item.subitems || []).map(s => ({ ...s }));
-      } else {
-        document.getElementById('modalItemTitle').innerText = t('modalNewItemTitle');
-        document.getElementById('itemName').value = `${t('itemPrefix')} ${proj.items.length + 1}`;
-        document.getElementById('itemPrice').value = '';
-        tempSubitems = [];
-      }
-
-      renderSubitemsEditor();
-      document.getElementById('itemModal').classList.add('active');
-    }
-
-    function renderSubitemsEditor() {
-      const list = document.getElementById('subitemsEditorList');
-      if (tempSubitems.length === 0) {
-        list.innerHTML = '';
-        return;
-      }
-
-      list.innerHTML = tempSubitems.map((sub, idx) => `
-        <div class="sub-edit-row">
-          <input type="text" value="${sub.name.replace(/"/g, '&quot;')}" oninput="updateTempSubName(${idx}, this.value)" />
-          <button type="button" class="btn-danger" onclick="removeSubitemEditorRow(${idx})">X</button>
+          `).join('')}
         </div>
-      `).join('');
+      `;
+    }
+
+    return `
+      <div class="item-card ${isComplete ? 'completed' : ''} ${isExpanded ? 'expanded' : ''}">
+
+        <div class="item-header">
+
+          <button
+            class="checkbox-btn ${checkClass}"
+            onclick="toggleItem('${item.id}')"
+          >${checkSymbol}</button>
+
+          <div class="item-details">
+            <div class="item-name">${item.name}</div>
+
+            <div class="item-price">
+              ${formatMoney(earnedFromItem)} / ${formatMoney(itemPrice)}
+
+              ${hasSubs ? `
+                <span style="color:var(--muted); font-weight:400;">
+                  (${item.subitems.filter(s => s.done).length}/${item.subitems.length} ${t('stepsWord')})
+                </span>
+              ` : ''}
+            </div>
+          </div>
+
+          ${hasSubs ? `
+            <button
+              class="item-expand-btn"
+              onclick="toggleItemExpanded('${item.id}')"
+              title="${isExpanded ? 'Recolher' : 'Expandir'}"
+            >${isExpanded ? '▲' : '▼'}</button>
+          ` : ''}
+
+          <button
+            class="btn-secondary btn-sm"
+            onclick="openItemModal('${item.id}')"
+          >${t('editBtn')}</button>
+
+          <button
+            class="btn-danger"
+            onclick="deleteItem('${item.id}')"
+          >X</button>
+
+        </div>
+
+        ${subitemsHtml}
+
+      </div>
+    `;
+  }).join('');
+}
+
     }
 
     function addSubitemEditorRow() {
