@@ -646,11 +646,11 @@
       <div id="fixedModeFields">
         <div class="form-group">
           <label id="lblProjTotal">Valor Total da Obra ($)</label>
-          <input type="number" id="projTotalValue" placeholder="1700" step="0.01" />
+          <input type="number" id="projTotalValue" placeholder="1700" min="0" step="0.01" />
         </div>
         <div class="form-group">
           <label id="lblProjAuto">Quantidade de itens</label>
-          <input type="number" id="projAutoItems" placeholder="18" min="0" />
+          <input type="number" id="projAutoItems" placeholder="18" min="0" step="1" />
         </div>
       </div>
       <div class="modal-actions">
@@ -670,7 +670,7 @@
       </div>
       <div class="form-group" id="customPriceGroup">
         <label id="lblItemPrice">Valor deste Item ($)</label>
-        <input type="number" id="itemPrice" placeholder="150.00" step="0.01" />
+        <input type="number" id="itemPrice" placeholder="150.00" min="0" step="0.01" />
       </div>
 
       <div class="form-group">
@@ -741,7 +741,8 @@
         btnAddSubRow: "+ Subetapa",
         btnSaveItem: "Salvar Item",
         alertBackupOk: "Backup restaurado com sucesso!",
-        alertBackupErr: "Arquivo inválido."
+        alertBackupErr: "Arquivo inválido ou corrompido.",
+        alertStorageErr: "Não foi possível salvar no navegador. Exporte um backup para segurança."
       },
       en: {
         myJobs: "My Jobs",
@@ -794,7 +795,8 @@
         btnAddSubRow: "+ Sub-step",
         btnSaveItem: "Save Item",
         alertBackupOk: "Backup restored successfully!",
-        alertBackupErr: "Invalid backup file."
+        alertBackupErr: "Invalid or corrupted backup file.",
+        alertStorageErr: "Unable to save in browser storage. Export a backup to keep your data safe."
       },
       es: {
         myJobs: "Mis Obras",
@@ -847,14 +849,65 @@
         btnAddSubRow: "+ Subetapa",
         btnSaveItem: "Guardar Ítem",
         alertBackupOk: "¡Copia restaurada con éxito!",
-        alertBackupErr: "Archivo inválido."
+        alertBackupErr: "Archivo inválido o dañado.",
+        alertStorageErr: "No se pudo guardar en el navegador. Exporta una copia de seguridad."
       }
     };
 
     const STORAGE_KEY = 'medidor_obras_v1';
     const LANG_KEY = 'medidor_obras_lang';
-    let currentLang = localStorage.getItem(LANG_KEY) || 'pt';
-    let projects = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeNonNegativeFloat(val) {
+      const n = parseFloat(val);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+
+    function normalizeNonNegativeInt(val) {
+      const n = parseInt(val, 10);
+      return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    }
+
+    function safeGetStorage(key) {
+      try {
+        return localStorage.getItem(key);
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function safeSetStorage(key, value, notifyUser = false) {
+      try {
+        localStorage.setItem(key, value);
+        return true;
+      } catch (err) {
+        if (notifyUser) {
+          alert(t('alertStorageErr'));
+        }
+        return false;
+      }
+    }
+
+    let currentLang = ['pt', 'en', 'es'].includes(safeGetStorage(LANG_KEY))
+      ? safeGetStorage(LANG_KEY)
+      : 'pt';
+
+    let projects = [];
+    try {
+      const rawStored = JSON.parse(safeGetStorage(STORAGE_KEY) || '[]');
+      projects = Array.isArray(rawStored) ? rawStored : [];
+    } catch (err) {
+      projects = [];
+    }
+
     let currentProjectId = null;
     let editingProjectId = null;
     let editingItemId = null;
@@ -877,8 +930,9 @@
     }
 
     function setLanguage(lang) {
+      if (!TRANSLATIONS[lang]) return;
       currentLang = lang;
-      localStorage.setItem(LANG_KEY, lang);
+      safeSetStorage(LANG_KEY, lang, false);
       applyLanguage();
     }
 
@@ -889,6 +943,7 @@
     }
 
     function applyLanguage() {
+      document.documentElement.lang = currentLang === 'pt' ? 'pt-BR' : currentLang;
       document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
       const activeBtn = document.getElementById('lang-' + currentLang);
       if (activeBtn) activeBtn.classList.add('active');
@@ -941,28 +996,27 @@
     }
 
     function saveData() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+      safeSetStorage(STORAGE_KEY, JSON.stringify(projects), true);
     }
 
     function formatMoney(val) {
-      return '$' + Number(val || 0).toLocaleString('en-US', {
+      const safeVal = normalizeNonNegativeFloat(val);
+      return '$' + safeVal.toLocaleString('en-US', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       });
     }
 
     function calculateItemValues(project) {
-      const totalItems = project.items.length;
-
       if (project.mode !== 'fixed') {
-        return project.items.map(item => Number(item.price || 0));
+        return project.items.map(item => normalizeNonNegativeFloat(item.price));
       }
 
-      const overrides = project.items.map(item => Number(item.price || 0));
+      const overrides = project.items.map(item => normalizeNonNegativeFloat(item.price));
       const assignedTotal = overrides.reduce((sum, price) => sum + (price > 0 ? price : 0), 0);
 
       const unassignedCount = overrides.filter(price => price <= 0).length;
-      const remaining = Math.max(0, Number(project.totalValue || 0) - assignedTotal);
+      const remaining = Math.max(0, normalizeNonNegativeFloat(project.totalValue) - assignedTotal);
 
       const equalValue = unassignedCount > 0
         ? remaining / unassignedCount
@@ -972,18 +1026,19 @@
     }
 
     function validateFixedPrices(items, totalValue) {
+      const safeTotal = normalizeNonNegativeFloat(totalValue);
       const assigned = items
-        .map(item => Number(item.price || 0))
+        .map(item => normalizeNonNegativeFloat(item.price))
         .filter(price => price > 0);
 
       const assignedTotal = assigned.reduce((sum, price) => sum + price, 0);
 
-      if (assignedTotal > totalValue + 0.01) {
+      if (assignedTotal > safeTotal + 0.01) {
         return "A soma dos valores individuais ultrapassa o valor total da obra.";
       }
 
       if (items.length > 0 && assigned.length === items.length &&
-          Math.abs(assignedTotal - totalValue) > 0.01) {
+          Math.abs(assignedTotal - safeTotal) > 0.01) {
         return "Todos os itens possuem valores individuais. A soma deles precisa ser igual ao valor total da obra.";
       }
 
@@ -992,11 +1047,13 @@
 
     function calculateProjectStats(project) {
       const totalItems = project.items.length;
+      const safeTotalValue = normalizeNonNegativeFloat(project.totalValue);
+
       if (totalItems === 0) {
         return {
-          totalValue: project.mode === 'fixed' ? Number(project.totalValue || 0) : 0,
+          totalValue: project.mode === 'fixed' ? safeTotalValue : 0,
           doneValue: 0,
-          remValue: project.mode === 'fixed' ? Number(project.totalValue || 0) : 0,
+          remValue: project.mode === 'fixed' ? safeTotalValue : 0,
           donePercent: 0,
           remPercent: 100,
           completedUnits: 0,
@@ -1029,14 +1086,15 @@
         ? (doneValue / totalValue) * 100
         : (completedUnits / totalItems) * 100;
 
-      const remPercent = Math.max(0, 100 - donePercent);
+      const clampedDonePercent = Math.max(0, Math.min(100, donePercent));
+      const remPercent = Math.max(0, 100 - clampedDonePercent);
       const remValue = Math.max(0, totalValue - doneValue);
 
       return {
         totalValue,
         doneValue,
         remValue,
-        donePercent,
+        donePercent: clampedDonePercent,
         remPercent,
         completedUnits,
         totalItems
@@ -1084,10 +1142,11 @@
 
       container.innerHTML = projects.map(proj => {
         const stats = calculateProjectStats(proj);
+        const safeId = escapeHtml(proj.id);
         return `
           <div class="project-card">
-            <div class="project-info" onclick="openProject('${proj.id}')">
-              <div class="project-title">${proj.name}</div>
+            <div class="project-info" onclick="openProject('${safeId}')">
+              <div class="project-title">${escapeHtml(proj.name)}</div>
               <div class="project-meta">
                 ${t('completedLabel')}: <strong>${stats.donePercent.toFixed(1)}%</strong> (${formatMoney(stats.doneValue)} ${t('ofWord')} ${formatMoney(stats.totalValue)})
               </div>
@@ -1096,7 +1155,7 @@
               </div>
             </div>
             <div class="card-actions">
-              <button class="btn-secondary btn-sm" onclick="openProjectModal('${proj.id}')">${t('editBtn')}</button>
+              <button class="btn-secondary btn-sm" onclick="openProjectModal('${safeId}')">${t('editBtn')}</button>
             </div>
           </div>
         `;
@@ -1109,12 +1168,13 @@
       const listEl = document.getElementById('deleteSelectList');
       listEl.innerHTML = projects.map((proj, idx) => {
         const stats = calculateProjectStats(proj);
+        const safeId = escapeHtml(proj.id);
         return `
           <label class="delete-select-item">
             <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-              <input type="checkbox" class="delete-proj-checkbox" value="${proj.id}" ${idx === 0 ? 'checked' : ''} />
+              <input type="checkbox" class="delete-proj-checkbox" value="${safeId}" ${idx === 0 ? 'checked' : ''} />
               <div style="min-width:0;">
-                <div style="font-weight:700; font-size:0.95rem;">${proj.name}</div>
+                <div style="font-weight:700; font-size:0.95rem;">${escapeHtml(proj.name)}</div>
                 <div style="font-size:0.8rem; color:var(--muted);">${formatMoney(stats.totalValue)} • ${proj.items.length} ${t('itemsWord')}</div>
               </div>
             </div>
@@ -1173,6 +1233,7 @@
 
       itemsContainer.innerHTML = proj.items.map((item, itemIdx) => {
         const itemPrice = itemValues[itemIdx] || 0;
+        const safeItemId = escapeHtml(item.id);
 
         const hasSubs = item.subitems && item.subitems.length > 0;
         const isExpanded = expandedItems.has(item.id);
@@ -1212,10 +1273,10 @@
                     <input
                       type="checkbox"
                       ${sub.done ? 'checked' : ''}
-                      onchange="toggleSubitem('${item.id}', ${idx})"
+                      onchange="toggleSubitem('${safeItemId}', ${idx})"
                     />
                     <span style="${sub.done ? 'text-decoration:line-through; color:var(--muted);' : ''}">
-                      ${sub.name}
+                      ${escapeHtml(sub.name)}
                     </span>
                   </label>
 
@@ -1235,11 +1296,11 @@
 
               <button
                 class="checkbox-btn ${checkClass}"
-                onclick="toggleItem('${item.id}')"
+                onclick="toggleItem('${safeItemId}')"
               >${checkSymbol}</button>
 
               <div class="item-details">
-                <div class="item-name">${item.name}</div>
+                <div class="item-name">${escapeHtml(item.name)}</div>
 
                 <div class="item-price">
                   ${formatMoney(earnedFromItem)} / ${formatMoney(itemPrice)}
@@ -1255,19 +1316,19 @@
               ${hasSubs ? `
                 <button
                   class="item-expand-btn"
-                  onclick="toggleItemExpanded('${item.id}')"
+                  onclick="toggleItemExpanded('${safeItemId}')"
                   title="${isExpanded ? 'Recolher' : 'Expandir'}"
                 >${isExpanded ? '▲' : '▼'}</button>
               ` : ''}
 
               <button
                 class="btn-secondary btn-sm"
-                onclick="openItemModal('${item.id}')"
+                onclick="openItemModal('${safeItemId}')"
               >${t('editBtn')}</button>
 
               <button
                 class="btn-danger"
-                onclick="deleteItem('${item.id}')"
+                onclick="deleteItem('${safeItemId}')"
               >X</button>
 
             </div>
@@ -1312,9 +1373,9 @@
       const name = document.getElementById('projName').value.trim();
       if (!name) return alert(t('alertEnterName'));
 
-      const mode = document.getElementById('projMode').value;
-      const totalValue = parseFloat(document.getElementById('projTotalValue').value) || 0;
-      const targetCount = parseInt(document.getElementById('projAutoItems').value) || 0;
+      const mode = document.getElementById('projMode').value === 'custom' ? 'custom' : 'fixed';
+      const totalValue = normalizeNonNegativeFloat(document.getElementById('projTotalValue').value);
+      const targetCount = normalizeNonNegativeInt(document.getElementById('projAutoItems').value);
 
       if (editingProjectId) {
         const proj = projects.find(p => p.id === editingProjectId);
@@ -1430,7 +1491,7 @@
 
       list.innerHTML = tempSubitems.map((sub, idx) => `
         <div class="sub-edit-row">
-          <input type="text" value="${sub.name.replace(/"/g, '&quot;')}" oninput="updateTempSubName(${idx}, this.value)" />
+          <input type="text" value="${escapeHtml(sub.name)}" oninput="updateTempSubName(${idx}, this.value)" />
           <button type="button" class="btn-danger" onclick="removeSubitemEditorRow(${idx})">X</button>
         </div>
       `).join('');
@@ -1458,9 +1519,9 @@
       if (!proj) return;
 
       const name = document.getElementById('itemName').value.trim() || `${t('itemPrefix')} ${proj.items.length + 1}`;
-      const price = parseFloat(document.getElementById('itemPrice').value) || 0;
+      const price = normalizeNonNegativeFloat(document.getElementById('itemPrice').value);
       const cleanedSubs = tempSubitems.map((s, idx) => ({
-        name: s.name.trim() || `${t('stepPrefix')} ${idx + 1}`,
+        name: String(s.name || '').trim() || `${t('stepPrefix')} ${idx + 1}`,
         done: !!s.done
       }));
 
@@ -1468,7 +1529,7 @@
         const candidateItems = editingItemId
           ? proj.items.map(i => i.id === editingItemId ? { ...i, price } : i)
           : [...proj.items, { id: 'item_draft', price }];
-        const validationError = validateFixedPrices(candidateItems, Number(proj.totalValue || 0));
+        const validationError = validateFixedPrices(candidateItems, normalizeNonNegativeFloat(proj.totalValue));
         if (validationError) return alert(validationError);
       }
 
@@ -1536,6 +1597,16 @@
       document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('active'));
     }
 
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModals();
+    });
+
+    document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) closeModals();
+      });
+    });
+
     function exportBackup() {
       const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(projects, null, 2));
       const a = document.createElement('a');
@@ -1546,21 +1617,73 @@
       a.remove();
     }
 
+    function sanitizeImportedProjects(data) {
+      if (!Array.isArray(data)) return null;
+
+      return data
+        .filter(p => p && typeof p === 'object')
+        .map((p, pIdx) => {
+          const mode = p.mode === 'custom' ? 'custom' : 'fixed';
+          const totalValue = normalizeNonNegativeFloat(p.totalValue);
+
+          const items = Array.isArray(p.items)
+            ? p.items
+                .filter(i => i && typeof i === 'object')
+                .map((i, iIdx) => {
+                  const price = normalizeNonNegativeFloat(i.price);
+                  const subitems = Array.isArray(i.subitems)
+                    ? i.subitems
+                        .filter(s => s && typeof s === 'object')
+                        .map((s, sIdx) => ({
+                          name: String(s.name || `${t('stepPrefix')} ${sIdx + 1}`).trim().slice(0, 120) || `${t('stepPrefix')} ${sIdx + 1}`,
+                          done: Boolean(s.done)
+                        }))
+                    : [];
+
+                  const done = subitems.length > 0
+                    ? subitems.every(s => s.done)
+                    : Boolean(i.done);
+
+                  return {
+                    id: String(i.id || `item_${Date.now()}_${pIdx}_${iIdx}`).slice(0, 80),
+                    name: String(i.name || `${t('itemPrefix')} ${iIdx + 1}`).trim().slice(0, 120) || `${t('itemPrefix')} ${iIdx + 1}`,
+                    price,
+                    done,
+                    subitems
+                  };
+                })
+            : [];
+
+          return {
+            id: String(p.id || `proj_${Date.now()}_${pIdx}`).slice(0, 80),
+            name: String(p.name || `${t('itemPrefix')} ${pIdx + 1}`).trim().slice(0, 120) || `${t('itemPrefix')} ${pIdx + 1}`,
+            mode,
+            totalValue,
+            items
+          };
+        });
+    }
+
     function importBackup(event) {
-      const file = event.target.files[0];
+      const file = event.target.files && event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = function(e) {
         try {
-          const imported = JSON.parse(e.target.result);
-          if (Array.isArray(imported)) {
-            projects = imported;
-            saveData();
-            renderProjects();
-            alert(t('alertBackupOk'));
+          const parsed = JSON.parse(e.target.result);
+          const sanitized = sanitizeImportedProjects(parsed);
+          if (!sanitized) {
+            alert(t('alertBackupErr'));
+            return;
           }
+          projects = sanitized;
+          saveData();
+          showHome();
+          alert(t('alertBackupOk'));
         } catch (err) {
           alert(t('alertBackupErr'));
+        } finally {
+          event.target.value = '';
         }
       };
       reader.readAsText(file);
