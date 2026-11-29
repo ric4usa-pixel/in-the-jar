@@ -129,6 +129,11 @@
       font-size: 0.85rem;
     }
 
+    .btn-danger-solid {
+      background: var(--danger);
+      color: #fff;
+    }
+
     .btn-sm {
       padding: 6px 10px;
       font-size: 0.82rem;
@@ -466,6 +471,32 @@
       font-size: 0.9rem;
     }
 
+    .delete-select-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 12px 0 16px;
+    }
+
+    .delete-select-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .delete-select-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--danger);
+      flex-shrink: 0;
+    }
+
     .modal-actions {
       display: flex;
       justify-content: flex-end;
@@ -530,6 +561,7 @@
         <button class="lang-btn" id="lang-es" onclick="setLanguage('es')">ES</button>
       </div>
       <button id="headerActionBtn" class="btn-primary btn-sm" onclick="openProjectModal(null)">+ Nova</button>
+      <button id="deleteTopBtn" class="btn-danger btn-sm" onclick="openDeleteSelectorModal()">Excluir</button>
     </div>
   </header>
 
@@ -580,6 +612,19 @@
       </div>
 
       <div id="itemsList"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: SELECIONAR OBRAS PARA EXCLUIR -->
+  <div class="modal-backdrop" id="deleteSelectorModal">
+    <div class="modal">
+      <h2 id="modalDeleteTitle">Selecionar para Excluir</h2>
+      <p style="font-size:0.85rem; color:var(--muted);" id="modalDeleteHint">Marque qual obra deseja excluir:</p>
+      <div class="delete-select-list" id="deleteSelectList"></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="btnCancelDeleteSelect" onclick="closeModals()">Cancelar</button>
+        <button class="btn-danger-solid" id="btnConfirmDeleteSelect" onclick="confirmDeleteSelected()">Excluir Selecionados</button>
+      </div>
     </div>
   </div>
 
@@ -657,6 +702,11 @@
         completedLabel: "Concluído",
         ofWord: "de",
         deleteBtn: "Excluir",
+        modalDeleteTitle: "Selecionar para Excluir",
+        modalDeleteHint: "Marque qual obra deseja excluir:",
+        btnConfirmDeleteSelect: "Excluir Selecionados",
+        alertSelectDelete: "Selecione pelo menos uma obra para excluir.",
+        confirmDeleteSelected: "Tem certeza que deseja excluir as obras selecionadas?",
         confirmDeleteJob: "Tem certeza que deseja excluir esta obra?",
         confirmReduceItems: "Você diminuiu a quantidade de itens. Os últimos itens excedentes serão removidos. Continuar?",
         bottleLeft: "Falta",
@@ -705,6 +755,11 @@
         completedLabel: "Completed",
         ofWord: "of",
         deleteBtn: "Delete",
+        modalDeleteTitle: "Select to Delete",
+        modalDeleteHint: "Check which job you want to delete:",
+        btnConfirmDeleteSelect: "Delete Selected",
+        alertSelectDelete: "Select at least one job to delete.",
+        confirmDeleteSelected: "Are you sure you want to delete the selected jobs?",
         confirmDeleteJob: "Are you sure you want to delete this job?",
         confirmReduceItems: "You reduced the item count. Extra items at the end will be removed. Continue?",
         bottleLeft: "Left",
@@ -753,6 +808,11 @@
         completedLabel: "Completado",
         ofWord: "de",
         deleteBtn: "Eliminar",
+        modalDeleteTitle: "Seleccionar para Eliminar",
+        modalDeleteHint: "Marca qué obra deseas eliminar:",
+        btnConfirmDeleteSelect: "Eliminar Seleccionados",
+        alertSelectDelete: "Selecciona al menos una obra para eliminar.",
+        confirmDeleteSelected: "¿Seguro que deseas eliminar las obras seleccionadas?",
         confirmDeleteJob: "¿Seguro que deseas eliminar esta obra?",
         confirmReduceItems: "Redujiste la cantidad de ítems. Se eliminarán los últimos ítems sobrantes. ¿Continuar?",
         bottleLeft: "Falta",
@@ -822,6 +882,12 @@
       applyLanguage();
     }
 
+    function updateTopActionVisibility() {
+      const delTopBtn = document.getElementById('deleteTopBtn');
+      if (!delTopBtn) return;
+      delTopBtn.style.display = (!currentProjectId && projects.length > 0) ? 'inline-block' : 'none';
+    }
+
     function applyLanguage() {
       document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
       const activeBtn = document.getElementById('lang-' + currentLang);
@@ -829,6 +895,7 @@
 
       document.getElementById('backBtn').innerText = t('backBtn');
       document.getElementById('headerActionBtn').innerText = t('newJobBtn');
+      document.getElementById('deleteTopBtn').innerText = t('deleteBtn');
       document.getElementById('editCurrentProjBtn').innerText = t('editBtn');
       document.getElementById('exportBtn').innerText = t('exportBackup');
       document.getElementById('importBtn').innerText = t('importBackup');
@@ -837,6 +904,11 @@
       document.getElementById('remLabel').innerText = t('remainingLabel');
       document.getElementById('itemsSectionTitle').innerText = t('itemsSectionTitle');
       document.getElementById('addItemTopBtn').innerText = t('addItemBtn');
+
+      document.getElementById('modalDeleteTitle').innerText = t('modalDeleteTitle');
+      document.getElementById('modalDeleteHint').innerText = t('modalDeleteHint');
+      document.getElementById('btnCancelDeleteSelect').innerText = t('btnCancel');
+      document.getElementById('btnConfirmDeleteSelect').innerText = t('btnConfirmDeleteSelect');
 
       document.getElementById('lblProjName').innerText = t('lblProjName');
       document.getElementById('projName').placeholder = t('phProjName');
@@ -865,6 +937,7 @@
         document.getElementById('headerTitle').innerText = t('myJobs');
         renderProjects();
       }
+      updateTopActionVisibility();
     }
 
     function saveData() {
@@ -978,6 +1051,7 @@
       document.getElementById('editCurrentProjBtn').style.display = 'none';
       document.getElementById('headerTitle').innerText = t('myJobs');
       document.getElementById('headerActionBtn').style.display = 'inline-block';
+      updateTopActionVisibility();
       renderProjects();
     }
 
@@ -992,6 +1066,7 @@
       document.getElementById('editCurrentProjBtn').style.display = 'inline-block';
       document.getElementById('headerTitle').innerText = proj.name;
       document.getElementById('headerActionBtn').style.display = 'none';
+      updateTopActionVisibility();
       renderProjectDetail();
     }
 
@@ -1003,6 +1078,7 @@
             <p style="font-size:1.1rem; margin-bottom:8px;">${t('noJobsTitle')}</p>
             <p style="font-size:0.9rem;">${t('noJobsSub')}</p>
           </div>`;
+        updateTopActionVisibility();
         return;
       }
 
@@ -1021,11 +1097,48 @@
             </div>
             <div class="card-actions">
               <button class="btn-secondary btn-sm" onclick="openProjectModal('${proj.id}')">${t('editBtn')}</button>
-              <button class="btn-danger" onclick="deleteProject('${proj.id}')">${t('deleteBtn')}</button>
             </div>
           </div>
         `;
       }).join('');
+      updateTopActionVisibility();
+    }
+
+    function openDeleteSelectorModal() {
+      if (!projects.length) return;
+      const listEl = document.getElementById('deleteSelectList');
+      listEl.innerHTML = projects.map((proj, idx) => {
+        const stats = calculateProjectStats(proj);
+        return `
+          <label class="delete-select-item">
+            <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+              <input type="checkbox" class="delete-proj-checkbox" value="${proj.id}" ${idx === 0 ? 'checked' : ''} />
+              <div style="min-width:0;">
+                <div style="font-weight:700; font-size:0.95rem;">${proj.name}</div>
+                <div style="font-size:0.8rem; color:var(--muted);">${formatMoney(stats.totalValue)} • ${proj.items.length} ${t('itemsWord')}</div>
+              </div>
+            </div>
+          </label>
+        `;
+      }).join('');
+      document.getElementById('deleteSelectorModal').classList.add('active');
+    }
+
+    function confirmDeleteSelected() {
+      const checkedIds = Array.from(document.querySelectorAll('.delete-proj-checkbox:checked'))
+        .map(el => el.value);
+
+      if (!checkedIds.length) {
+        return alert(t('alertSelectDelete'));
+      }
+
+      const msg = checkedIds.length === 1 ? t('confirmDeleteJob') : t('confirmDeleteSelected');
+      if (!confirm(msg)) return;
+
+      projects = projects.filter(p => !checkedIds.includes(p.id));
+      saveData();
+      closeModals();
+      renderProjects();
     }
 
     function renderProjectDetail() {
