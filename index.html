@@ -674,9 +674,13 @@
       </div>
 
       <div class="form-group">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap: wrap; gap: 8px;">
           <label id="lblSubitemsSection" style="margin:0;">Subitens / Etapas (Opcional)</label>
-          <button type="button" class="btn-secondary btn-sm" id="btnAddSubRow" onclick="addSubitemEditorRow()">+ Etapa</button>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input type="number" id="subitemsToAddCount" placeholder="Qtd" min="1" max="100" style="width: 65px; padding: 6px 8px; font-size: 0.85rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text);" />
+            <button type="button" class="btn-secondary btn-sm" id="btnAddSubRows" onclick="addMultipleSubitemEditorRows()">+ Adicionar</button>
+            <button type="button" class="btn-secondary btn-sm" id="btnAddSubRow" onclick="addSubitemEditorRow()">+1</button>
+          </div>
         </div>
         <div id="subitemsEditorList"></div>
       </div>
@@ -738,7 +742,8 @@
         lblItemPrice: "Valor deste Item ($)",
         lblItemPriceFixed: "Valor individual (opcional)",
         lblSubitemsSection: "Subitens / Etapas (Opcional)",
-        btnAddSubRow: "+ Subetapa",
+        btnAddSubRow: "+ Etapa",
+        btnAddSubRows: "+ Adicionar",
         btnSaveItem: "Salvar Item",
         alertBackupOk: "Backup restaurado com sucesso!",
         alertBackupErr: "Arquivo inválido ou corrompido.",
@@ -792,7 +797,8 @@
         lblItemPrice: "Item Price ($)",
         lblItemPriceFixed: "Individual price (optional)",
         lblSubitemsSection: "Sub-items / Steps (Optional)",
-        btnAddSubRow: "+ Sub-step",
+        btnAddSubRow: "+1",
+        btnAddSubRows: "+ Add",
         btnSaveItem: "Save Item",
         alertBackupOk: "Backup restored successfully!",
         alertBackupErr: "Invalid or corrupted backup file.",
@@ -846,7 +852,8 @@
         lblItemPrice: "Valor de este Ítem ($)",
         lblItemPriceFixed: "Precio individual (opcional)",
         lblSubitemsSection: "Subítems / Etapas (Opcional)",
-        btnAddSubRow: "+ Subetapa",
+        btnAddSubRow: "+1",
+        btnAddSubRows: "+ Agregar",
         btnSaveItem: "Guardar Ítem",
         alertBackupOk: "¡Copia restaurada con éxito!",
         alertBackupErr: "Archivo inválido o dañado.",
@@ -980,7 +987,8 @@
         ? t('lblItemPriceFixed')
         : t('lblItemPrice');
       document.getElementById('lblSubitemsSection').innerText = t('lblSubitemsSection');
-      document.getElementById('btnAddSubRow').innerText = t('btnAddSubRow');
+      document.getElementById('btnAddSubRows').innerText = t('btnAddSubRows');
+      document.getElementById('btnAddSubRow').innerText = '+1';
       document.getElementById('btnCancelItem').innerText = t('btnCancel');
       document.getElementById('btnSaveItem').innerText = t('btnSaveItem');
 
@@ -1502,6 +1510,24 @@
         name: `${t('stepPrefix')} ${tempSubitems.length + 1}`,
         done: false
       });
+      renderSubitemsEditor();
+    }
+
+    function addMultipleSubitemEditorRows() {
+      const countInput = document.getElementById('subitemsToAddCount');
+      let count = parseInt(countInput.value, 10);
+      if (!Number.isFinite(count) || count < 1) {
+        count = 1;
+      }
+      if (count > 100) count = 100; // Limite de segurança
+      
+      for (let i = 0; i < count; i++) {
+        tempSubitems.push({
+          name: `${t('stepPrefix')} ${tempSubitems.length + 1}`,
+          done: false
+        });
+      }
+      countInput.value = '';
       renderSubitemsEditor();
     }
 
