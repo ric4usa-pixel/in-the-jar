@@ -10,7 +10,7 @@
     :root {
       --bg: #0f172a;
       --card: #1e293b;
-      --card-alt: #243247;
+      --card-alt: #2b3b52;
       --card-light: #334155;
       --text: #f8fafc;
       --muted: #94a3b8;
@@ -20,7 +20,7 @@
       --warning: #f59e0b;
       --danger: #ef4444;
       --border: #334155;
-      --border-alt: #3f516b;
+      --border-alt: #4b6384;
     }
 
     * {
@@ -314,8 +314,12 @@
     }
 
     .item-card.completed {
-      border-color: rgba(16, 185, 129, 0.4);
-      background: rgba(30, 41, 59, 0.7);
+      border-color: rgba(16, 185, 129, 0.45);
+      background: #1a2d36;
+    }
+
+    .item-card:nth-child(even).completed {
+      background: #233a47;
     }
 
     .item-header {
