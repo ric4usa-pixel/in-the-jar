@@ -1,0 +1,26 @@
+
+.item-expand-btn {
+  background: var(--card-light);
+  color: var(--text);
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  border-radius: 8px;
+}
+
+.item-expand-btn:active {
+  transform: scale(0.94);
+}
+
+.item-card .subitems-box {
+  display: none;
+}
+
+.item-card.expanded .subitems-box {
+  display: block;
+}
